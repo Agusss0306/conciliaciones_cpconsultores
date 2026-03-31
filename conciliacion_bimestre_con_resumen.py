@@ -15,7 +15,7 @@ FILL_SUBHEADER = PatternFill(fill_type="solid", start_color="D9EAF7", end_color=
 
 
 def leer_excel_con_header_dinamico(path, columnas_clave, sheet_name=0):
-    df_raw = pd.read_excel(path, sheet_name=sheet_name, header=None)
+    df_raw = leer_excel(path, sheet_name=sheet_name, header=None)
 
     fila_header = None
     for i, row in df_raw.iterrows():
@@ -27,7 +27,7 @@ def leer_excel_con_header_dinamico(path, columnas_clave, sheet_name=0):
     if fila_header is None:
         raise ValueError(f"No encontré encabezado con columnas: {columnas_clave}")
 
-    df = pd.read_excel(path, sheet_name=sheet_name, header=fila_header)
+    df = leer_excel(path, sheet_name=sheet_name, header=fila_header)
     df.columns = [str(col).strip() for col in df.columns]
     return df, fila_header
 
@@ -76,14 +76,20 @@ def limpiar_colores(path_archivo, sheet_name=0):
 
     wb.save(path_archivo)
 
-
 def pintar_filas(path_entrada, path_salida, filas_amarillas, filas_grises=None, filas_naranjas=None, sheet_name=0):
     if filas_grises is None:
         filas_grises = []
     if filas_naranjas is None:
         filas_naranjas = []
 
-    shutil.copy(path_entrada, path_salida)
+    # Si el archivo de entrada es .xls, convertirlo a .xlsx primero
+    if path_entrada.lower().endswith(".xls"):
+        df_temp = leer_excel(path_entrada, sheet_name=sheet_name)
+        with pd.ExcelWriter(path_salida, engine="openpyxl") as writer:
+            df_temp.to_excel(writer, index=False, sheet_name="Sheet1")
+    else:
+        shutil.copy(path_entrada, path_salida)
+
     limpiar_colores(path_salida, sheet_name=sheet_name)
 
     wb = load_workbook(path_salida)
@@ -106,7 +112,6 @@ def pintar_filas(path_entrada, path_salida, filas_amarillas, filas_grises=None, 
             celda.fill = AMARILLO
 
     wb.save(path_salida)
-
 
 def conciliar_uno_a_uno(df_origen, col_origen, df_banco, col_banco):
     origen = df_origen.copy()
@@ -220,6 +225,12 @@ def pedir_ruta(mensaje):
             return ruta
         else:
             print("❌ Ruta inválida, probá de nuevo")
+
+def leer_excel(path, **kwargs):
+    if path.lower().endswith(".xls"):
+        return pd.read_excel(path, engine="xlrd", **kwargs)
+    else:
+        return pd.read_excel(path, engine="openpyxl", **kwargs)
 
 
 # =========================
@@ -348,9 +359,9 @@ filas_amarillas_banco_2 = no_en_bimestre_2["_excel_row"].tolist()
 # =========================
 # GUARDAR COPIAS RESALTADAS
 # =========================
-salida_bimestre = "Informacion bimestre SIRC_ Melete_resaltado.xlsx"
-salida_banco_1 = "Estado de cuenta MELETE 01.2026_resaltado.xlsx"
-salida_banco_2 = "Estado de cuenta MELETE 02.2026_resaltado.xlsx"
+salida_bimestre = "Informacion bimestre SIRC_resaltado.xlsx"
+salida_banco_1 = "Estado de cuenta mes 1 resaltado.xlsx"
+salida_banco_2 = "Estado de cuenta mes 2 resaltado.xlsx"
 
 pintar_filas(
     file_bimestre,
